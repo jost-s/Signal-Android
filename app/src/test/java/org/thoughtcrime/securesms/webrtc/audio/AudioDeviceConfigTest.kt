@@ -53,6 +53,17 @@ class AudioDeviceConfigTest {
         },
         {
           "target": {
+            "include": [
+              "M2101K7*"
+            ]
+          },
+          "settings": {
+            "oboe": false
+          },
+          "final": true
+        },
+        {
+          "target": {
             "custom": false,
             "include": [
               "Redmi Note 5",
@@ -107,7 +118,7 @@ class AudioDeviceConfigTest {
     """.trimMargin()
 
     private val REFERENCE_CONFIG_COMPRESSED = """
-      [{"target":{"include":["FP4"]},"settings":{"oboe":true,"inVoiceComm":false},"final":true},{"target":{"custom":false,"include":["Redmi Note 5","FP2","M1901F7*","ASUS_I006D","motorola one power","FP3","S22 FLIP","Mi Note 10","SM-S215DL","T810S","CPH2067"]},"settings":{"softwareAec":true,"softwareNs":true}},{"target":{"custom":true,"include":["ONEPLUS A5010","POCO F1","SM-A320FL","ONEPLUS A3003","ONEPLUS A5000","SM-G900F","SM-G800F"]},"settings":{"softwareAec":true,"softwareNs":true}},{"target":{"custom":true,"exclude":["Pixel 3","SM-G973F"]},"settings":{"oboe":true}}]
+      [{"target":{"include":["FP4"]},"settings":{"oboe":true,"inVoiceComm":false},"final":true},{"target":{"include":["M2101K7*"]},"settings":{"oboe":false},"final":true},{"target":{"custom":false,"include":["Redmi Note 5","FP2","M1901F7*","ASUS_I006D","motorola one power","FP3","S22 FLIP","Mi Note 10","SM-S215DL","T810S","CPH2067"]},"settings":{"softwareAec":true,"softwareNs":true}},{"target":{"custom":true,"include":["ONEPLUS A5010","POCO F1","SM-A320FL","ONEPLUS A3003","ONEPLUS A5000","SM-G900F","SM-G800F"]},"settings":{"softwareAec":true,"softwareNs":true}},{"target":{"custom":true,"exclude":["Pixel 3","SM-G973F"]},"settings":{"oboe":true}}]
     """.trimMargin()
 
     @JvmStatic
@@ -238,6 +249,29 @@ class AudioDeviceConfigTest {
     every { RemoteConfig.callingAudioDeviceConfig } returns REFERENCE_CONFIG
 
     assertThat(AudioDeviceConfig.computeConfig()).isEqualTo(createAudioConfig(useOboe = true, useSoftwareAec = true, useSoftwareNs = true))
+  }
+
+  @Test
+  fun `targeted wildcard device`() {
+    mockEnvironment()
+
+    ReflectionHelpers.setStaticField(Build::class.java, "MODEL", "M2101K7BL")
+
+    every { RemoteConfig.callingAudioDeviceConfig } returns REFERENCE_CONFIG
+
+    assertThat(AudioDeviceConfig.computeConfig()).isEqualTo(createAudioConfig(useOboe = false))
+  }
+
+  @Test
+  fun `targeted wildcard device wins over custom rom rule`() {
+    mockEnvironment()
+
+    ReflectionHelpers.setStaticField(Build::class.java, "MODEL", "M2101K7BL")
+    ReflectionHelpers.setStaticField(Build::class.java, "PRODUCT", "lorem,lineageos=1.0.0,ipsum")
+
+    every { RemoteConfig.callingAudioDeviceConfig } returns REFERENCE_CONFIG
+
+    assertThat(AudioDeviceConfig.computeConfig()).isEqualTo(createAudioConfig(useOboe = false))
   }
 
   @Test
@@ -416,6 +450,10 @@ class AudioDeviceConfigTest {
     // Device with specific settings, in this case custom or not.
     ReflectionHelpers.setStaticField(Build::class.java, "MODEL", "FP4")
     assertThat(AudioDeviceConfig.computeConfig()).isEqualTo(createAudioConfig(useOboe = true, useInputVoiceComm = false))
+
+    // Device matching a wildcard rule, which wins over the custom ROM rule above.
+    ReflectionHelpers.setStaticField(Build::class.java, "MODEL", "M2101K7BL")
+    assertThat(AudioDeviceConfig.computeConfig()).isEqualTo(createAudioConfig(useOboe = false))
   }
 
   @Test
